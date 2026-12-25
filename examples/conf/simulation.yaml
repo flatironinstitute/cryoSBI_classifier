@@ -19,6 +19,10 @@ simulation:
   garbage_class: true         # set to true to add a garbage class (last class index)
   min_garbage: 4               # min random structures per garbage image
   max_garbage: 10              # max random structures per garbage image
+  garbage_foreground: false    # true: a garbage image is one normal foreground particle plus
+                               # (n-1) background particles, n in [min_garbage, max_garbage]
+                               # (the junk model of the RNA ensemble paper, SI 3.2.1).
+                               # false: a pile-up of n particles with no centered foreground.
   snr_mask_radius_angstrom: null  # null → max ellipsoid semi-axis across the model pool
                                   # (covers any particle in any orientation). Set a float
                                   # (e.g. 40.0) to override.

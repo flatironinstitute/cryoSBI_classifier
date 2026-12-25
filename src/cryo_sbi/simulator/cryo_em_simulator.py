@@ -176,6 +176,7 @@ class CryoEmSimulator:
         )
 
         self.garbage_class = bool(getattr(self._config, "garbage_class", False))
+        self.garbage_foreground = bool(getattr(self._config, "garbage_foreground", False))
         self._voltage_kv = float(getattr(self._config, "voltage_kv", 300.0))
 
         ellipsoid_radii = fit_ellipsoids(self._models_cpu)
@@ -210,6 +211,7 @@ class CryoEmSimulator:
             min_garbage=int(getattr(self._config, "min_garbage", 2)),
             max_garbage=int(getattr(self._config, "max_garbage", 10)),
             num_models=self.num_models,
+            garbage_foreground=self.garbage_foreground,
         )
         self._n_bg_max = self._priors.n_slots
 
@@ -308,7 +310,9 @@ class CryoEmSimulator:
             self._pad_start, self._pad_end,
             snr_mask_radius=self._snr_mask_radius,
             voltage_kv=self._voltage_kv,
-            garbage_mask=garbage_mask,
+            # SI-paper junk keeps the foreground particle (it is routed through
+            # the normal FG pipeline); the label is still garbage.
+            garbage_mask=None if self.garbage_foreground else garbage_mask,
         )
 
     def sample_and_simulate(
