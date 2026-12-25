@@ -166,3 +166,47 @@ def test_no_garbage_when_disabled():
     params = sim._priors.sample((50,))
     assert len(params) == 14
     assert not params[13].any()
+
+
+# ---------------------------------------------------------------------------
+# Garbage with a foreground particle (garbage_foreground=True)
+# ---------------------------------------------------------------------------
+
+GARBAGE_FG_CONFIG = {**GARBAGE_CONFIG, "garbage_foreground": True, "max_garbage": 6}
+
+
+def test_garbage_foreground_n_slots():
+    """The foreground particle takes one of the n garbage structures, so only n-1 need a bg slot."""
+    sim = CryoEmSimulator(GARBAGE_FG_CONFIG)
+    expected = max(GARBAGE_FG_CONFIG["n_bg_max"], GARBAGE_FG_CONFIG["max_garbage"] - 1)
+    assert sim._priors.n_slots == expected
+
+
+def test_garbage_foreground_background_counts():
+    """Garbage rows place at most max_garbage-1 background particles."""
+    sim = CryoEmSimulator(GARBAGE_FG_CONFIG)
+    params = sim._priors.sample((400,))
+    bg_mask, garbage_mask = params[12], params[13]
+    assert garbage_mask.any()
+    n_bg = bg_mask.sum(dim=1)
+    assert int(n_bg[garbage_mask].max()) <= GARBAGE_FG_CONFIG["max_garbage"] - 1
+
+
+def test_garbage_foreground_keeps_foreground():
+    """A garbage image with garbage_foreground keeps its centered particle; without it, it does not."""
+    torch.manual_seed(0)
+    sim_fg = CryoEmSimulator(GARBAGE_FG_CONFIG)
+    params = sim_fg._priors.sample((64,))
+    garbage_mask = params[13].clone()
+    assert garbage_mask.any()
+    params[12] = torch.zeros_like(params[12])   # no background, so only the foreground can contribute
+    params[7] = torch.full_like(params[7], 1e6)  # essentially noise-free
+    img_fg = sim_fg.simulate(*params)[garbage_mask]
+    sim_fg.garbage_foreground = False
+    img_nofg = sim_fg.simulate(*params)[garbage_mask]
+    assert img_fg.flatten(1).std(dim=1).min() > img_nofg.flatten(1).std(dim=1).max()
+
+
+def test_garbage_foreground_default_off():
+    sim = CryoEmSimulator(GARBAGE_CONFIG)
+    assert sim.garbage_foreground is False

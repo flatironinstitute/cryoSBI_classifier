@@ -24,6 +24,9 @@ class SimulationConfig:
     garbage_class: bool = False
     min_garbage: int = 4
     max_garbage: int = 10
+    # True -> SI-paper junk: one foreground particle (CTF/SNR as usual) plus
+    # n-1 non-overlapping background particles. False -> pile-up without foreground.
+    garbage_foreground: bool = False
     # Optional: a fixed quaternion for testing/debugging the orientation prior
     # (used by QuaternionPrior in cryo_sbi.simulator.priors).
     rotations: Optional[List[float]] = None

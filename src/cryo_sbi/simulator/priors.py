@@ -238,6 +238,7 @@ class MultiParticleImagePrior:
         min_garbage: int = 2,
         max_garbage: int = 10,
         num_models: int = 1,
+        garbage_foreground: bool = False,
     ):
         # MultiParticleImagePrior is CPU-only by design: it runs inside CPU
         # DataLoader workers, and ellipsoid_radii is forced to CPU below. If
@@ -264,7 +265,13 @@ class MultiParticleImagePrior:
         # n_slots reserves enough background-particle storage for either real
         # background images (n_bg_max slots) or garbage images (max_garbage
         # slots, since garbage images have no centered foreground particle).
-        self.n_slots = max(n_bg_max, max_garbage) if garbage_class else n_bg_max
+        self.garbage_foreground = garbage_foreground
+        if garbage_class:
+            # with a foreground particle, a garbage image needs max_garbage-1 bg slots
+            n_garb_slots = max_garbage - 1 if garbage_foreground else max_garbage
+            self.n_slots = max(n_bg_max, n_garb_slots)
+        else:
+            self.n_slots = n_bg_max
         # Make the garbage class as likely as any of the num_models real classes:
         # together they form a uniform (num_models + 1)-way distribution.
         self.p_garbage = 1.0 / (num_models + 1) if garbage_class else 0.0
@@ -347,6 +354,8 @@ class MultiParticleImagePrior:
             garbage_mask = torch.rand(B) < self.p_garbage
             n_bg_counts = torch.randint(self.n_bg_min, self.n_bg_max + 1, (B,))
             n_garbage_counts = torch.randint(self.min_garbage, self.max_garbage + 1, (B,))
+            if self.garbage_foreground:
+                n_garbage_counts = (n_garbage_counts - 1).clamp(min=0)
             n_to_place = torch.where(
                 garbage_mask, n_garbage_counts, n_bg_counts
             )
@@ -378,7 +387,7 @@ class MultiParticleImagePrior:
             # look like bad crowded picks instead of trying to pack
             # non-overlapping particles into a small image.
             # ------------------------------------------------------------
-            if bool(garbage_mask[i]):
+            if bool(garbage_mask[i]) and not self.garbage_foreground:
                 for placed in range(n):
                     if pool_ptr >= pool_size:
                         (
